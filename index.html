@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Collection Carte RDD</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #031856;
+    color: white;
+    text-align: center;
+}
+
+h1 {
+    font-size: 38px;
+    margin: 25px 10px;
+}
+
+#collection {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 20px;
+}
+
+.carte {
+    background: white;
+    color: #031856;
+    width: 220px;
+    padding: 20px;
+    border-radius: 20px;
+    box-shadow: 0 5px 15px #0005;
+}
+
+.carte img {
+    width: 180px;
+    height: 180px;
+    object-fit: cover;
+    border-radius: 15px;
+}
+
+.carte h2 {
+    font-size: 20px;
+}
+
+#zoneCode {
+    margin: 20px;
+}
+
+input {
+    padding: 13px 18px;
+    border: none;
+    border-radius: 25px;
+    font-size: 17px;
+    text-align: center;
+    outline: none;
+}
+
+button {
+    background: white;
+    color: #031856;
+    border: none;
+    padding: 15px 30px;
+    margin: 15px;
+    border-radius: 30px;
+    font-size: 18px;
+    cursor: pointer;
+}
+
+button:hover {
+    transform: scale(1.05);
+}
+
+#message {
+    min-height: 25px;
+    margin: 10px;
+    font-size: 18px;
+}
+</style>
+
+</head>
+
+<body>
+
+<h1>🃏 Collection RDD</h1>
+
+<div id="collection">
+    Aucune carte débloquée
+</div>
+
+<div id="zoneCode">
+
+    <h3>🔑 Entre ton code RDD</h3>
+
+    <input
+        type="text"
+        id="codeRDD"
+        placeholder="Code RDD"
+        autocomplete="off"
+    >
+
+    <br>
+
+    <button id="validerCode">
+        ✅ Valider le code
+    </button>
+
+</div>
+
+<div id="message"></div>
+
+<button id="debloquer">
+    🎁 Débloquer une carte
+</button>
+
+
+<script>
+
+const lienCartes =
+"https://docs.google.com/spreadsheets/d/1s-tWFnV3alLrYBrNADjGXkLEEWa8AClYo90cLVbgB1s/export?format=csv&gid=0";
+
+const serveurCodes =
+"https://script.google.com/macros/s/AKfycbwvJy3fYY3gXlmn2i7k32ykebW2r8zdhuRTdLD_H-Z--vZIpfYpxLgW99yvJVe0kBIMFA/exec";
+
+
+let cartes = [];
+
+let collection =
+    JSON.parse(localStorage.getItem("collectionRDD")) || [];
+
+let codeValide = false;
+
+
+// ==============================
+// CHARGEMENT DES CARTES
+// ==============================
+
+async function chargerCartes() {
+
+    try {
+
+        const reponse = await fetch(lienCartes);
+
+        if (!reponse.ok) {
+            throw new Error("CSV introuvable");
+        }
+
+        const csv = await reponse.text();
+
+        console.log("CSV reçu :", csv);
+
+        const lignes = csv
+            .trim()
+            .split(/\r?\n/);
+
+        cartes = [];
+
+        for (let i = 1; i < lignes.length; i++) {
+
+            const ligne = lignes[i].trim();
+
+            if (!ligne) continue;
+
+            const c = ligne.split(",");
+
+            const chance = Number(c[3]);
+
+            if (
+                c.length >= 4 &&
+                c[0] &&
+                c[1] &&
+                c[2] &&
+                !isNaN(chance)
+            ) {
+
+                cartes.push({
+
+                    id: c[0].trim(),
+
+                    nom: c[1].trim(),
+
+                    rarete: c[2].trim(),
+
+                    chance: chance,
+
+                    image: c[4] ? c[4].trim() : ""
+
+                });
+
+            }
+
+        }
+
+        console.log("Cartes chargées :", cartes);
+
+        if (cartes.length === 0) {
+
+            document.getElementById("message").textContent =
+                "❌ Aucune carte trouvée.";
+
+            return;
+        }
+
+        document.getElementById("message").textContent =
+            "✅ " + cartes.length + " cartes chargées";
+
+        afficherCollection();
+
+    }
+
+    catch (erreur) {
+
+        console.error("Erreur CSV :", erreur);
+
+        document.getElementById("message").textContent =
+            "❌ Erreur lors du chargement des cartes.";
+
+    }
+
+}
+// ==============================
+// AFFICHER LA COLLECTION
+// ==============================
+
+function afficherCollection() {
+
+    const zone =
+        document.getElementById("collection");
+
+
+    if (collection.length === 0) {
+
+        zone.innerHTML =
+            "Aucune carte débloquée";
+
+        return;
+    }
+
+
+    zone.innerHTML = "";
+
+
+    collection.forEach(carte => {
+
+        zone.innerHTML += `
+
+            <div class="carte">
+
+                <img
+                    src="${carte.image}"
+                    alt="${carte.nom}"
+                >
+
+                <h2>${carte.nom}</h2>
+
+                <p>⭐ ${carte.rarete}</p>
+
+            </div>
+
+        `;
+
+    });
+
+}
+
+
+// ==============================
+// VALIDATION DU CODE
+// ==============================
+
+document.getElementById("validerCode").onclick =
+async function() {
+
+
+    const code =
+        document.getElementById("codeRDD").value.trim();
+
+
+    if (!code) {
+
+        document.getElementById("message").textContent =
+            "⚠️ Entre un code.";
+
+        return;
+    }
+
+
+    document.getElementById("message").textContent =
+        "⏳ Vérification...";
+
+
+    try {
+
+        const reponse = await fetch(serveurCodes, {
+
+            method: "POST",
+
+            headers: {
+
+                "Content-Type":
+                    "text/plain;charset=utf-8"
+
+            },
+
+            body: JSON.stringify({
+
+                code: code
+
+            })
+
+        });
+
+
+        const texte =
+            await reponse.text();
+
+
+        console.log(
+            "Réponse serveur :",
+            texte
+        );
+
+
+        const resultat =
+            JSON.parse(texte);
+
+
+        if (resultat.success === true) {
+
+            codeValide = true;
+
+            document.getElementById("message").textContent =
+                "✅ Code valide ! Tu peux débloquer une carte.";
+
+        }
+
+        else {
+
+            codeValide = false;
+
+            document.getElementById("message").textContent =
+                "❌ " +
+                (resultat.message ||
+                "Code invalide.");
+
+        }
+
+    }
+
+    catch (erreur) {
+
+        console.error(erreur);
+
+        codeValide = false;
+
+        document.getElementById("message").textContent =
+            "❌ Erreur de connexion au serveur.";
+
+    }
+
+};
+
+
+// ==============================
+// DÉBLOQUER UNE CARTE
+// ==============================
+
+document.getElementById("debloquer").onclick = function() {
+
+    if (!codeValide) {
+
+        document.getElementById("message").textContent =
+            "⚠️ Valide d'abord un code RDD.";
+
+        return;
+    }
+
+    if (cartes.length === 0) {
+
+        document.getElementById("message").textContent =
+            "❌ Aucune carte chargée.";
+
+        return;
+    }
+
+
+    let total = 0;
+
+    for (const carte of cartes) {
+
+        total += carte.chance;
+
+    }
+
+
+    console.log("Total :", total);
+
+
+    if (total <= 0) {
+
+        document.getElementById("message").textContent =
+            "❌ Les chances sont invalides.";
+
+        return;
+    }
+
+
+    const hasard = Math.random() * total;
+
+    console.log("Nombre tiré :", hasard);
+
+
+    let cumul = 0;
+
+    let gagne = null;
+
+
+    for (const carte of cartes) {
+
+        cumul += carte.chance;
+
+        if (hasard < cumul) {
+
+            gagne = carte;
+
+            break;
+
+        }
+
+    }
+
+
+    if (!gagne) {
+
+        document.getElementById("message").textContent =
+            "❌ Erreur pendant le tirage.";
+
+        return;
+    }
+
+
+    collection.push(gagne);
+
+    localStorage.setItem(
+        "collectionRDD",
+        JSON.stringify(collection)
+    );
+
+
+    afficherCollection();
+
+
+    document.getElementById("message").textContent =
+        "🎉 Carte obtenue : " +
+        gagne.nom +
+        " — ⭐ " +
+        gagne.rarete;
+
+
+    codeValide = false;
+
+};
+
+
+// ==============================
+// DÉMARRAGE
+// ==============================
+
+function afficherCollection() {
+
+    const zone =
+        document.getElementById("collection");
+
+
+    if (collection.length === 0) {
+
+        zone.innerHTML =
+            "Aucune carte débloquée";
+
+        return;
+    }
+
+
+    zone.innerHTML = "";
+
+
+    collection.forEach(carte => {
+
+        zone.innerHTML += `
+
+            <div class="carte">
+
+                <h2>${carte.nom}</h2>
+
+                <p>⭐ ${carte.rarete}</p>
+
+            </div>
+
+        `;
+
+    });
+
+}
+chargerCartes();
+
+</script>
+</body>
+</html>
